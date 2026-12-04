@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FOLLOWER ISLAND</title>
+<meta name="description" content="유튜브 구독자가 늘어날수록 생존자가 늘어나는 3D 블록 섬 시뮬레이션">
+<style>
+:root{color-scheme:dark;--bg:#08121c;--panel:#101f2d;--line:#263b4c;--muted:#91a6b7;--green:#7ee0a1;--blue:#79c8f2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1c3c4b 0,#08121c 60%);font-family:Inter,system-ui,-apple-system,"Noto Sans KR",sans-serif;color:#eef6fb}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid #263b4c;background:#091722cc;position:relative;z-index:2}
+.brand{font-weight:900;letter-spacing:.12em}.brand span{color:var(--green)}.sub{font-size:12px;color:var(--muted);margin-top:4px}
+main{max-width:1440px;margin:auto;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px}
+.viewer{height:min(72vh,720px);min-height:430px;position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:linear-gradient(#8bc9df,#d0e6dc 58%,#277d91 58%,#12556a)}
+#scene{position:absolute;inset:0}#scene canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:16px;top:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.pill{background:#07131dcc;border:1px solid #ffffff24;padding:8px 11px;border-radius:999px;font-size:12px;backdrop-filter:blur(8px)}
+.live-dot{display:inline-block;width:7px;height:7px;background:#70e29a;border-radius:50%;margin-right:6px;box-shadow:0 0 10px #70e29a}
+.viewer-bottom{position:absolute;left:16px;right:16px;bottom:14px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+.viewer-bottom .hint{font-size:11px;color:#e6f4f5;text-shadow:0 1px 4px #123}
+.panel{background:linear-gradient(180deg,#122333,#0d1a27);border:1px solid var(--line);border-radius:18px;padding:17px;height:fit-content}
+h1{font-size:20px;margin:0 0 5px}.muted{color:var(--muted);font-size:12px;line-height:1.55}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}
+.stat{background:#091722;border:1px solid #203647;border-radius:12px;padding:12px}.stat b{display:block;font-size:23px;letter-spacing:-.04em}.stat small{color:var(--muted);font-size:11px}
+label{display:block;font-size:12px;color:#c8d7e1;margin:13px 0 6px}
+input{width:100%;background:#08151f;border:1px solid #2b4355;border-radius:9px;color:#fff;padding:11px;font-size:13px;outline:none}
+input:focus{border-color:var(--blue)}
+button{border:0;border-radius:10px;padding:11px 12px;font-weight:750;cursor:pointer;color:#06131b;background:var(--green);width:100%;margin-top:9px}
+button.secondary{background:#1c3446;color:#e7f4fc;border:1px solid #315065}
+button:hover{filter:brightness(1.08)}.row{display:flex;gap:8px}.row button{flex:1}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.status{font-size:11px;color:var(--muted);line-height:1.5;margin-top:9px;min-height:32px}
+.milestones{display:grid;gap:8px;margin-top:12px}.mile{display:flex;justify-content:space-between;font-size:12px;color:#c8d7e1;padding:8px 0;border-bottom:1px solid #203344}.mile span:last-child{color:var(--green)}
+.note{font-size:11px;color:#91a6b7;line-height:1.6;margin-top:14px}
+footer{max-width:1440px;margin:0 auto;padding:0 20px 24px;color:#8299aa;font-size:11px}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px}.viewer{height:58vh;min-height:380px}.panel{order:2}header{padding:15px}.viewer-bottom{font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="brand">🏝️ FOLLOWER <span>ISLAND</span></div><div class="sub">ONE SUBSCRIBER · ONE SURVIVOR</div></div>
+ <div class="pill"><span class="live-dot"></span><span id="connectionLabel">수동 모드</span></div>
+</header>
+<main>
+ <section class="viewer">
+  <div id="scene"></div>
+  <div class="hud"><div class="pill">🌴 BLOCK SURVIVAL WORLD</div><div class="pill" id="populationPill">생존자 0명</div></div>
+  <div class="viewer-bottom"><div class="hint">마우스로 회전 · 휠로 확대/축소</div><div class="hint">FOLLOWER ISLAND v1.0</div></div>
+ </section>
+ <aside class="panel">
+  <h1>섬 현황</h1><div class="muted">구독자가 늘어날수록 섬에 새로운 생존자가 찾아옵니다.</div>
+  <div class="stats">
+   <div class="stat"><b id="subs">0</b><small>유튜브 구독자</small></div>
+   <div class="stat"><b id="people">0</b><small>섬 생존자</small></div>
+   <div class="stat"><b id="buildings">0</b><small>건물</small></div>
+   <div class="stat"><b id="islandLevel">1</b><small>섬 레벨</small></div>
+  </div>
+  <label for="manualCount">구독자 수 직접 설정</label>
+  <input id="manualCount" type="number" min="0" max="1000000" value="24" placeholder="예: 100">
+  <button id="applyManual">섬에 반영하기</button>
+  <hr>
+  <h1 style="font-size:16px">YouTube 자동 연동</h1>
+  <div class="muted">공개 채널 통계를 YouTube Data API로 조회합니다.</div>
+  <label for="channelId">유튜브 채널 ID</label>
+  <input id="channelId" placeholder="UCxxxxxxxxxxxxxxxxxxxxxx">
+  <label for="apiKey">YouTube Data API 키</label>
+  <input id="apiKey" type="password" placeholder="AIza...">
+  <div class="row"><button id="connect">연동 시작</button><button class="secondary" id="disconnect">해제</button></div>
+  <div class="status" id="status">현재는 수동 모드입니다. 구독자 수를 입력해 섬을 키워보세요.</div>
+  <hr>
+  <h1 style="font-size:16px">성장 단계</h1>
+  <div class="milestones">
+   <div class="mile"><span>🏕️ 캠프</span><span>1명+</span></div>
+   <div class="mile"><span>🛖 오두막 마을</span><span>50명+</span></div>
+   <div class="mile"><span>🌾 농장</span><span>100명+</span></div>
+   <div class="mile"><span>⚓ 항구</span><span>500명+</span></div>
+   <div class="mile"><span>🏘️ 섬 도시</span><span>1,000명+</span></div>
+  </div>
+  <div class="note">※ 유튜브는 구독자 수를 축약·반올림해 제공할 수 있습니다. 개별 구독자 닉네임은 공개되지 않습니다. API 조회는 보통 60초 간격으로 갱신합니다.</div>
+ </aside>
+</main>
+<footer>FOLLOWER ISLAND · 3D 블록 생존 시뮬레이션 · GitHub Pages 배포 가능</footer>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const host=document.getElementById('scene');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bd2df); scene.fog=new THREE.Fog(0x9bd2df,65,190);
+const camera=new THREE.PerspectiveCamera(42,1,.1,500); camera.position.set(34,32,42);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.outputColorSpace=THREE.SRGBColorSpace; host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement); controls.target.set(0,2,0); controls.enableDamping=true; controls.maxPolarAngle=Math.PI*.48; controls.minDistance=12; controls.maxDistance=150;
+scene.add(new THREE.HemisphereLight(0xe4f8ff,0x536b3e,2.0));
+const sun=new THREE.DirectionalLight(0xfff1cf,2.5); sun.position.set(-30,55,25); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); scene.add(sun);
+const water=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:0x238ca4,roughness:.85})); water.rotation.x=-Math.PI/2; water.position.y=-2.1; scene.add(water);
+const world=new THREE.Group();scene.add(world);
+const cube=new THREE.BoxGeometry(1,1,1);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:1});
+const grass=mat(0x69ad4d), dirt=mat(0x80502e), sand=mat(0xd9c27c), wood=mat(0x8b5a32), leaf=mat(0x347c3d), leaf2=mat(0x559b43), stone=mat(0x858d91), roof=mat(0x9b563c), skin=mat(0xf0bd8c), shirt=mat(0x3d83c6), pants=mat(0x35445a);
+let population=0, lastRendered=0, currentRadius=13, apiTimer=null;
+const fmt=n=>Number(n).toLocaleString('ko-KR');
+function block(parent,x,y,z,material,sx=1,sy=1,sz=1){const m=new THREE.Mesh(cube,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function clearWorld(){while(world.children.length){const o=world.children.pop();if(o.geometry!==cube)o.geometry?.dispose?.();}}
+function rand(seed){let x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+function buildIsland(count){
+ clearWorld();
+ const radius=Math.min(76,13+Math.sqrt(Math.max(0,count))*0.19);currentRadius=radius;
+ const topY=0, step=1;
+ // voxel shoreline and grassy island top
+ const topBlocks=[],sideBlocks=[];
+ for(let x=-Math.ceil(radius);x<=radius;x++)for(let z=-Math.ceil(radius);z<=radius;z++){
+  const d=Math.sqrt(x*x+z*z); if(d>radius)continue;
+  const edge=d>radius-2.4;
+  topBlocks.push([x,topY,z,edge?sand:grass]);
+  if(edge){sideBlocks.push([x,-1,z,dirt]);if(d>radius-1.1)sideBlocks.push([x,-2,z,dirt]);}
+ }
+ const addInstanced=(items,material)=>{if(!items.length)return;const mesh=new THREE.InstancedMesh(cube,material,items.length);const o=new THREE.Object3D();items.forEach((p,i)=>{o.position.set(p[0],p[1],p[2]);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.receiveShadow=true;mesh.castShadow=true;world.add(mesh)};
+ // Separate grass/sand materials for top blocks
+ addInstanced(topBlocks.filter(p=>p[3]===grass),grass);addInstanced(topBlocks.filter(p=>p[3]===sand),sand);addInstanced(sideBlocks,dirt);
+ // Person instances: one complete blocky avatar per subscriber, spread over island.
+ const visible=Math.min(count,60000);
+ const bodies=new THREE.InstancedMesh(cube,shirt,visible),heads=new THREE.InstancedMesh(cube,skin,visible),legs=new THREE.InstancedMesh(cube,pants,visible);
+ const dummy=new THREE.Object3D();
+ for(let i=0;i<visible;i++){
+  const a=i*2.3999632297, r=Math.sqrt((i+.5)/Math.max(visible,1))*(radius-3);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  const y=.85;
+  dummy.position.set(x,y,z);dummy.scale.set(.42,.62,.28);dummy.rotation.y=-a;dummy.updateMatrix();bodies.setMatrixAt(i,dummy.matrix);
+  dummy.position.set(x,y+.48,z);dummy.scale.set(.34,.34,.32);dummy.rotation.y=0;dummy.updateMatrix();heads.setMatrixAt(i,dummy.matrix);
+  dummy.position.set(x,y-.48,z);dummy.scale.set(.38,.35,.28);dummy.rotation.y=0;dummy.updateMatrix();legs.setMatrixAt(i,dummy.matrix);
+ }
+ world.add(bodies,heads,legs);
+ // trees around the edge and scattered through the island
+ const treeCount=Math.min(280,Math.max(5,Math.floor(radius*1.25)));
+ for(let i=0;i<treeCount;i++){
+  const a=rand(i+4)*Math.PI*2, r=(.35+rand(i+99)*.57)*(radius-3),x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(Math.abs(x)<4&&Math.abs(z)<4)continue;
+  block(world,x,.7,z,wood,.45,1.5,.45);
+  block(world,x,1.8,z,leaf,1.7,1.5,1.7);
+  block(world,x,2.6,z,leaf2,1.1,1.1,1.1);
+ }
+ // simple huts scale with population
+ const hutCount=Math.min(80,Math.floor(count/50)+(count>0?1:0));
+ for(let i=0;i<hutCount;i++){
+  const a=i*2.4, r=3.5+Math.sqrt(i+1)*1.15,x=Math.cos(a)*r,z=Math.sin(a)*r;
+  block(world,x,.65,z,wood,2.2,1.3,2);
+  const h=block(world,x,1.55,z,roof,2.6,.45,2.4);h.rotation.z=.18;
+  block(world,x,.3,z+1.02,wood,.55,.85,.12);
+ }
+ // central campfire
+ if(count>0){block(world,0,.28,0,stone,1.5,.5,1.5);const fire=new THREE.Mesh(new THREE.BoxGeometry(.45,.65,.45),mat(0xff8a32));fire.position.set(0,.8,0);world.add(fire)}
+ // farm plots, dock as milestones
+ if(count>=100){for(let i=0;i<6;i++)block(world,-5+i*1.6,.12,5,mat(0x6d9b3c),1.2,.2,2.2)}
+ if(count>=500){for(let i=0;i<6;i++)block(world,radius*.48+i*.8,-.2,-2,wood,.8,.35,2.8)}
+ // tiny rocks
+ for(let i=0;i<Math.min(90,Math.floor(radius*1.2));i++){const a=rand(i+500)*6.28,r=rand(i+700)*(radius-2);block(world,Math.cos(a)*r,.35,Math.sin(a)*r,stone,.5,.5,.5)}
+}
+function updateUI(count){
+ population=Math.max(0,Math.floor(count));document.getElementById('subs').textContent=fmt(population);document.getElementById('people').textContent=fmt(population);document.getElementById('populationPill').textContent='생존자 '+fmt(population)+'명';
+ const buildings=(population>0?1:0)+Math.min(80,Math.floor(population/50)+(population>0?1:0))+(population>=100?6:0)+(population>=500?6:0);
+ document.getElementById('buildings').textContent=fmt(buildings);document.getElementById('islandLevel').textContent=String(1+Math.floor(population/1000));
+ document.getElementById('manualCount').value=population;
+ buildIsland(population);lastRendered=population;
+}
+document.getElementById('applyManual').onclick=()=>{stopPolling();document.getElementById('connectionLabel').textContent='수동 모드';updateUI(document.getElementById('manualCount').value||0);setStatus('수동 설정이 적용됐습니다.');};
+function setStatus(s){document.getElementById('status').textContent=s}
+function stopPolling(){if(apiTimer){clearInterval(apiTimer);apiTimer=null}}
+async function fetchSubs(){
+ const key=document.getElementById('apiKey').value.trim(),id=document.getElementById('channelId').value.trim();
+ if(!key||!id){setStatus('API 키와 채널 ID를 모두 입력해주세요.');return}
+ try{
+  setStatus('유튜브 구독자 수를 조회하고 있습니다…');
+  const url=`https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${encodeURIComponent(id)}&key=${encodeURIComponent(key)}`;
+  const res=await fetch(url);const data=await res.json();
+  if(!res.ok)throw new Error(data.error?.message||'API 요청에 실패했습니다.');
+  if(!data.items?.length)throw new Error('채널을 찾지 못했습니다. 채널 ID를 확인해주세요.');
+  const stats=data.items[0].statistics;
+  if(stats.hiddenSubscriberCount)throw new Error('이 채널은 구독자 수를 공개하지 않습니다.');
+  updateUI(Number(stats.subscriberCount||0));
+  document.getElementById('connectionLabel').textContent='YouTube 연결됨';
+  setStatus('연동 완료 · 60초마다 구독자 수를 확인합니다. 마지막 조회: '+new Date().toLocaleTimeString('ko-KR'));
+ }catch(e){setStatus('연동 오류: '+e.message+' · API 키 제한 및 채널 ID를 확인해주세요.')}
+}
+document.getElementById('connect').onclick=async()=>{stopPolling();await fetchSubs();if(document.getElementById('connectionLabel').textContent==='YouTube 연결됨')apiTimer=setInterval(fetchSubs,60000)};
+document.getElementById('disconnect').onclick=()=>{stopPolling();document.getElementById('connectionLabel').textContent='수동 모드';setStatus('유튜브 연동을 해제했습니다. 수동 입력을 사용할 수 있습니다.')};
+function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
+new ResizeObserver(resize).observe(host);resize();updateUI(24);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+</script>
+</body>
+</html>
